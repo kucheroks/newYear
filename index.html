@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>С НОВЫМ ГОДОМ! )</title>
+
+<!-- Open Graph для Telegram-превью -->
+<meta property="og:title" content="С НОВЫМ ГОДОМ! )" />
+<meta property="og:description" content="Для тебя — маленький матричный подарок 🎄" />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="https://вставьте-сюда-ссылку-на-превью.jpg" />
+<meta property="og:url" content="https://вставьте-ссылку-на-ваш-сайт/" />
+
+<!-- Twitter Card (на всякий случай) -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="С НОВЫМ ГОДОМ! )" />
+<meta name="twitter:description" content="Для тебя — маленький матричный подарок 🎄" />
+
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: #000;
+    height: 100%;
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', () => { resize(); buildAll(); });
+resize();
+
+const STEP = 18;
+let cols, rows;
+
+let bgCells = [];
+let treeCells = [];
+let trunkCells = [];
+let starCells = [];
+let textCells = [];
+
+const trails = [];
+const TRAIL_COUNT = 38;
+
+const STAR_ROWS = [
+  "    ₽    ",
+  "  № ₽ №  ",
+  "   ₽##   ",
+  " ##&#@%$ ",
+  "   ₽##   ",
+  "  & # $  "
+];
+
+const GLYPHS = {
+  "С": ["&?@", "₽  ", "@  ", "&  ", "@№+"],
+  " ": ["   ", "   ", "   ", "   ", "   "],
+  "Н": ["& @", "₽ #", "@#₽", "& ₽", "@ +"],
+  "О": ["&№@", "₽ #", "@ ₽", "& ₽", "@@+"],
+  "В": ["&%@ ", "₽  #", "@#₽ ", "&  ₽", "@№+ "],
+  "Ы": ["&   @", "₽   #", "@#₽ @", "& ₽ %", "@@+ $"],
+  "М": ["&   @", "₽@ ##", "@ # ₽", "&   ₽", "@   +"],
+  "Г": ["&#@", "₽  ", "@  ", "&  ", "@  "],
+  "Д": [" @#% ", " ₽ # ", " #@& ", "&   $", "+   #"],
+  "!": [" * ", " * ", " * ", " * ", " @ "],
+  ")": ["&  ", " # ", "  #", " & ", "@  "]
+};
+
+function normalizeGlyphs() {
+  let maxW = 0;
+  for (const ch in GLYPHS) {
+    for (const row of GLYPHS[ch]) maxW = Math.max(maxW, row.length);
+  }
+  for (const ch in GLYPHS) {
+    GLYPHS[ch] = GLYPHS[ch].map(row => row.padEnd(maxW, ' '));
+  }
+}
+normalizeGlyphs();
+
+function buildTextRows(text) {
+  const rows = ["", "", "", "", ""];
+  for (const ch of text) {
+    const glyph = GLYPHS[ch] || GLYPHS[" "];
+    for (let r = 0; r < 5; r++) {
+      rows[r] += glyph[r];
+    }
+  }
+  return rows;
+}
+
+const TEXT_ROWS = buildTextRows("С НОВЫМ ГОДОМ! )");
+
+function randChar() {
+  const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()_+-=<>?/~";
+  return chars[Math.floor(Math.random() * chars.length)];
+}
+
+function buildAll() {
+  cols = Math.ceil(W / STEP);
+  rows = Math.ceil(H / STEP);
+
+  bgCells = [];
+  treeCells = [];
+  trunkCells = [];
+  starCells = [];
+  textCells = [];
+
+  const cx = W / 2;
+  const maxHalf = Math.min(W * 0.24, H * 0.24);
+
+  const topRow = Math.floor(rows * 0.28);
+  const botRow = Math.floor(rows * 0.80);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * STEP + STEP / 2;
+      const y = r * STEP + STEP / 2;
+
+      const cell = {
+        c, r, x, y,
+        char: randChar(),
+        tree: false,
+        trunk: false,
+        isBulb: false,
+        hue: 0,
+        phase: Math.random() * Math.PI * 2
+      };
+
+      if (r >= topRow && r <= botRow) {
+        const t = (r - topRow) / (botRow - topRow);
+        const tier = Math.floor(t * 4);
+        const localT = (t * 4) - tier;
+        const tip = Math.min(1, t * 4);
+        const baseHalf = maxHalf * (0.04 + (tier + 1) / 4 * 0.96) * tip;
+        const half = baseHalf * (0.55 + 0.45 * localT);
+        if (Math.abs(x - cx) <= half) {
+          cell.tree = true;
+          if (Math.random() < 0.055) {
+            cell.isBulb = true;
+            const hues = [0, 20, 45, 55, 300, 320, 190, 210, 260, 280];
+            cell.hue = hues[Math.floor(Math.random() * hues.length)];
+          }
+        }
+      }
+
+      if (r > botRow && r <= botRow + Math.floor(rows * 0.08)) {
+        const trunkHalf = maxHalf * 0.16;
+        if (Math.abs(x - cx) <= trunkHalf) {
+          cell.trunk = true;
+        }
+      }
+
+      if (cell.tree) treeCells.push(cell);
+      else if (cell.trunk) trunkCells.push(cell);
+      else bgCells.push(cell);
+    }
+  }
+
+  const starStartCol = Math.floor(cols / 2) - Math.floor(STAR_ROWS[0].length / 2) - 1;
+  const starStartRow = topRow - STAR_ROWS.length + 1;
+  for (let r = 0; r < STAR_ROWS.length; r++) {
+    for (let c = 0; c < STAR_ROWS[r].length; c++) {
+      const ch = STAR_ROWS[r][c];
+      if (ch === ' ') continue;
+      const col = starStartCol + c;
+      const row = starStartRow + r;
+      if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+      starCells.push({
+        c: col, r: row,
+        x: col * STEP + STEP / 2,
+        y: row * STEP + STEP / 2,
+        char: ch,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  const textWidth = TEXT_ROWS[0].length;
+  const textStartCol = Math.floor((cols - textWidth) / 2);
+  const textStartRow = Math.floor(rows * 0.03);
+  for (let r = 0; r < TEXT_ROWS.length; r++) {
+    for (let c = 0; c < TEXT_ROWS[r].length; c++) {
+      const ch = TEXT_ROWS[r][c];
+      if (ch === ' ') continue;
+      const col = textStartCol + c;
+      const row = textStartRow + r;
+      if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+      textCells.push({
+        c: col, r: row,
+        x: col * STEP + STEP / 2,
+        y: row * STEP + STEP / 2,
+        char: ch,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  trails.length = 0;
+  for (let i = 0; i < TRAIL_COUNT; i++) {
+    const c = Math.floor(Math.random() * cols);
+    trails.push({
+      c,
+      r: Math.random() * rows,
+      speed: 1.2 + Math.random() * 1.6,
+      char: randChar(),
+      len: 6 + Math.floor(Math.random() * 10)
+    });
+  }
+}
+
+let time = 0;
+
+function drawBackground() {
+  ctx.font = `${STEP - 4}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+  for (const cell of bgCells) {
+    ctx.fillText(cell.char, cell.x, cell.y);
+  }
+}
+
+function updateAndDrawTrails() {
+  ctx.font = `${STEP - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (const t of trails) {
+    t.r += t.speed / 12;
+    if (t.r > rows + t.len) {
+      t.r = -t.len;
+      t.c = Math.floor(Math.random() * cols);
+      t.char = randChar();
+      t.speed = 1.2 + Math.random() * 1.6;
+      t.len = 6 + Math.floor(Math.random() * 10);
+    }
+
+    for (let i = 0; i < t.len; i++) {
+      const rr = Math.floor(t.r - i);
+      if (rr < 0 || rr >= rows) continue;
+      const alpha = 0.85 * Math.pow(1 - i / t.len, 2.2);
+      const x = t.c * STEP + STEP / 2;
+      const y = rr * STEP + STEP / 2;
+
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.shadowColor = 'rgba(255,255,255,0.7)';
+      ctx.shadowBlur = i === 0 ? 8 : 0;
+      ctx.fillText(t.char, x, y);
+    }
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawTree() {
+  ctx.font = `${STEP - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (const cell of treeCells) {
+    if (cell.isBulb) {
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.05 + cell.phase));
+      ctx.fillStyle = `hsla(${cell.hue}, 100%, 58%, ${pulse})`;
+      ctx.shadowColor = `hsla(${cell.hue}, 100%, 55%, 1)`;
+      ctx.shadowBlur = 14;
+      ctx.fillText(cell.char, cell.x, cell.y);
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = 'rgba(45, 190, 85, 0.95)';
+      ctx.fillText(cell.char, cell.x, cell.y);
+    }
+  }
+}
+
+function drawTrunk() {
+  ctx.font = `${STEP - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(140, 85, 35, 0.95)';
+  for (const cell of trunkCells) {
+    ctx.fillText(cell.char, cell.x, cell.y);
+  }
+}
+
+function drawStar() {
+  const pulse = 0.45 + 0.55 * Math.abs(Math.sin(time * 0.07));
+  ctx.font = `${STEP - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (const cell of starCells) {
+    ctx.fillStyle = `rgba(255, 220, 60, ${pulse})`;
+    ctx.shadowColor = 'rgba(255, 200, 0, 1)';
+    ctx.shadowBlur = 12;
+    ctx.fillText(cell.char, cell.x, cell.y);
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawText() {
+  ctx.font = `${STEP - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const cell of textCells) {
+    const pulse = 0.75 + 0.15 * Math.sin(time * 0.05 + cell.phase);
+    ctx.fillStyle = `rgba(200, 160, 255, ${pulse})`;
+    ctx.shadowColor = 'rgba(170, 120, 255, 0.7)';
+    ctx.shadowBlur = 8;
+    ctx.fillText(cell.char, cell.x, cell.y);
+  }
+  ctx.shadowBlur = 0;
+}
+
+function loop() {
+  time++;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(0, 0, W, H);
+
+  drawBackground();
+  updateAndDrawTrails();
+  drawTree();
+  drawTrunk();
+  drawStar();
+  drawText();
+
+  requestAnimationFrame(loop);
+}
+buildAll();
+loop();
+</script>
+</body>
+</html>
